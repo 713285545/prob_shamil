@@ -1,5 +1,5 @@
-
-import 'package:flutter/material.dart';
+﻿
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(const SmartAccountApp());
@@ -196,7 +196,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 4),
+        separatorBuilder: (_, _) => const SizedBox(width: 4),
         itemBuilder: (context, index) {
           final active = selectedTab == index;
           return InkWell(
@@ -572,3 +572,4 @@ class _SummaryCell extends StatelessWidget {
     );
   }
 }
+
