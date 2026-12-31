@@ -1,4 +1,4 @@
-﻿
+
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -43,15 +43,15 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
 
   final List<_QuickAction> actions = const [
-    _QuickAction(title: '', icon: Icons.receipt_long_outlined),
-    _QuickAction(title: '', icon: Icons.swap_horiz),
-    _QuickAction(title: '', icon: Icons.manage_search),
-    _QuickAction(title: '', icon: Icons.menu_book_outlined),
-    _QuickAction(title: '', icon: Icons.calendar_today_outlined),
-    _QuickAction(title: '', icon: Icons.account_balance_wallet_outlined),
-    _QuickAction(title: '', icon: Icons.add_shopping_cart),
-    _QuickAction(title: '', icon: Icons.currency_exchange),
-    _QuickAction(title: '', icon: Icons.search),
+    _QuickAction(title: 'سند جديد', icon: Icons.receipt_long_outlined),
+    _QuickAction(title: 'حوالة جديدة', icon: Icons.swap_horiz),
+    _QuickAction(title: 'كشف حساب', icon: Icons.manage_search),
+    _QuickAction(title: 'قيود يومية', icon: Icons.menu_book_outlined),
+    _QuickAction(title: 'الحركة اليومية', icon: Icons.calendar_today_outlined),
+    _QuickAction(title: 'الصناديق النقدية', icon: Icons.account_balance_wallet_outlined),
+    _QuickAction(title: 'فاتورة جديدة', icon: Icons.add_shopping_cart),
+    _QuickAction(title: 'صرف عملات', icon: Icons.currency_exchange),
+    _QuickAction(title: 'البحث السريع', icon: Icons.search),
   ];
 
   final List<_MainAccount> accounts = const [
@@ -183,7 +183,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildQuickActions() {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: const Color(0xFFE2E8F0)),
@@ -202,46 +202,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           return Wrap(
             spacing: 10,
-            runSpacing: 10,
+            runSpacing: 8,
             children: List.generate(9, (index) {
               final isOrange = index % 3 == 1;
 
               return SizedBox(
                 width: buttonWidth,
-                height: 54,
+                height: 38,
                 child: Material(
                   color: isOrange ? accentOrange : primaryBlue,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(7),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(7),
                     onTap: () => showMessage(
                       'سيتم ربط ${actions[index].title} بوظيفته الأصلية',
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            actions[index].icon,
-                            color: Colors.white,
-                            size: 19,
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              actions[index].title,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            actions[index].title,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.normal,
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -253,7 +244,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
-
   Widget _buildAccountsHeader() {
     return Row(
       children: [
@@ -512,6 +502,3 @@ class _SummaryCell extends StatelessWidget {
     );
   }
 }
-
-
-
