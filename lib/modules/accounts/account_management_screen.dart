@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 
@@ -250,7 +250,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: selectedType,
+                      initialValue: selectedType,
                       decoration: const InputDecoration(
                         labelText: 'نوع الحساب',
                         border: OutlineInputBorder(),
@@ -269,7 +269,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<int?>(
-                      value: selectedParent,
+                      initialValue: selectedParent,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'الحساب الأب (اختياري)',
@@ -476,7 +476,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                         : ListView.separated(
                             padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
                             itemCount: visible.length,
-                            separatorBuilder: (_, __) =>
+                            separatorBuilder: (context, index) =>
                                 const SizedBox(height: 7),
                             itemBuilder: (context, index) {
                               final a = visible[index];
