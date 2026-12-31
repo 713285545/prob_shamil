@@ -1,5 +1,5 @@
 ﻿import 'package:flutter_test/flutter_test.dart';
-import 'package:prob_shamil/main.dart';
+import 'package:prob_shamil/core/app.dart';
 
 void main() {
   testWidgets('Dashboard loads successfully', (WidgetTester tester) async {
@@ -9,3 +9,4 @@ void main() {
     expect(find.text('الحسابات الرئيسية'), findsOneWidget);
   });
 }
+

@@ -1,0 +1,548 @@
+﻿import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart' as p;
+
+class AccountRecord {
+  final int? id;
+  final String code;
+  final String name;
+  final String type;
+  final int? parentId;
+  final double openingBalance;
+  final bool isActive;
+
+  const AccountRecord({
+    this.id,
+    required this.code,
+    required this.name,
+    required this.type,
+    this.parentId,
+    this.openingBalance = 0,
+    this.isActive = true,
+  });
+
+  factory AccountRecord.fromMap(Map<String, Object?> map) {
+    return AccountRecord(
+      id: map['id'] as int,
+      code: map['code'] as String,
+      name: map['name'] as String,
+      type: map['type'] as String,
+      parentId: map['parent_id'] as int?,
+      openingBalance: (map['opening_balance'] as num).toDouble(),
+      isActive: (map['is_active'] as int) == 1,
+    );
+  }
+
+  Map<String, Object?> toMap() => {
+    'code': code,
+    'name': name,
+    'type': type,
+    'parent_id': parentId,
+    'opening_balance': openingBalance,
+    'is_active': isActive ? 1 : 0,
+  };
+}
+
+class AccountsDatabase {
+  AccountsDatabase._();
+  static final AccountsDatabase instance = AccountsDatabase._();
+  Database? _database;
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    final dbPath = p.join(await getDatabasesPath(), 'prob_shamil.db');
+    _database = await openDatabase(
+      dbPath,
+      version: 1,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            type TEXT NOT NULL,
+            parent_id INTEGER,
+            opening_balance REAL NOT NULL DEFAULT 0,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            FOREIGN KEY(parent_id) REFERENCES accounts(id)
+          )
+        ''');
+
+        final batch = db.batch();
+        final defaults = [
+          ['1000', 'الحسابات الشخصية', 'asset'],
+          ['2000', 'العملاء', 'asset'],
+          ['3000', 'الموردون', 'liability'],
+          ['4000', 'الصناديق والبنوك', 'asset'],
+          ['5000', 'المبيعات', 'revenue'],
+          ['6000', 'المشتريات', 'expense'],
+        ];
+        for (final item in defaults) {
+          batch.insert('accounts', {
+            'code': item[0],
+            'name': item[1],
+            'type': item[2],
+            'opening_balance': 0.0,
+            'is_active': 1,
+          });
+        }
+        await batch.commit(noResult: true);
+      },
+    );
+    return _database!;
+  }
+
+  Future<List<AccountRecord>> getAll() async {
+    final db = await database;
+    final rows = await db.query('accounts', orderBy: 'code ASC');
+    return rows.map(AccountRecord.fromMap).toList();
+  }
+
+  Future<void> save(AccountRecord account) async {
+    final db = await database;
+    if (account.id == null) {
+      await db.insert('accounts', account.toMap());
+    } else {
+      await db.update(
+        'accounts',
+        account.toMap(),
+        where: 'id = ?',
+        whereArgs: [account.id],
+      );
+    }
+  }
+
+  Future<bool> codeExists(String code, int? excludedId) async {
+    final db = await database;
+    final rows = await db.query(
+      'accounts',
+      columns: ['id'],
+      where: excludedId == null ? 'code = ?' : 'code = ? AND id != ?',
+      whereArgs: excludedId == null ? [code] : [code, excludedId],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
+}
+
+class AccountManagementScreen extends StatefulWidget {
+  const AccountManagementScreen({super.key});
+
+  @override
+  State<AccountManagementScreen> createState() =>
+      _AccountManagementScreenState();
+}
+
+class _AccountManagementScreenState extends State<AccountManagementScreen> {
+  final searchController = TextEditingController();
+  List<AccountRecord> accounts = [];
+  bool loading = true;
+  String filter = 'all';
+
+  static const types = {
+    'asset': 'أصول',
+    'liability': 'التزامات',
+    'equity': 'حقوق ملكية',
+    'revenue': 'إيرادات',
+    'expense': 'مصروفات',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    loadAccounts();
+    searchController.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadAccounts() async {
+    try {
+      final result = await AccountsDatabase.instance.getAll();
+      if (!mounted) return;
+      setState(() {
+        accounts = result;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تحميل الحسابات: $e')),
+      );
+    }
+  }
+
+  List<int> descendantsOf(int id) {
+    final result = <int>{};
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (final account in accounts) {
+        if (account.parentId != null &&
+            (account.parentId == id || result.contains(account.parentId)) &&
+            account.id != null &&
+            result.add(account.id!)) {
+          changed = true;
+        }
+      }
+    }
+    return result.toList();
+  }
+
+  Future<void> openEditor([AccountRecord? account]) async {
+    final formKey = GlobalKey<FormState>();
+    final codeController = TextEditingController(text: account?.code ?? '');
+    final nameController = TextEditingController(text: account?.name ?? '');
+    final balanceController = TextEditingController(
+      text: account == null ? '0' : account.openingBalance.toString(),
+    );
+
+    String selectedType = account?.type ?? 'asset';
+    int? selectedParent = account?.parentId;
+    final excluded = account?.id == null
+        ? <int>[]
+        : [account!.id!, ...descendantsOf(account.id!)];
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(account == null ? 'إضافة حساب جديد' : 'تعديل الحساب'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: codeController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'رقم الحساب',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty
+                              ? 'أدخل رقم الحساب'
+                              : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'اسم الحساب',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty
+                              ? 'أدخل اسم الحساب'
+                              : null,
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: selectedType,
+                      decoration: const InputDecoration(
+                        labelText: 'نوع الحساب',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: types.entries.map((entry) {
+                        return DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => selectedType = value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<int?>(
+                      value: selectedParent,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'الحساب الأب (اختياري)',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('حساب رئيسي - بدون أب'),
+                        ),
+                        ...accounts.where((a) =>
+                          a.isActive &&
+                          a.id != null &&
+                          !excluded.contains(a.id)
+                        ).map((a) => DropdownMenuItem<int?>(
+                          value: a.id,
+                          child: Text('${a.code} - ${a.name}'),
+                        )),
+                      ],
+                      onChanged: (value) {
+                        setDialogState(() => selectedParent = value);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: balanceController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'الرصيد الافتتاحي',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return null;
+                        return double.tryParse(v.trim()) == null
+                            ? 'أدخل مبلغًا صحيحًا'
+                            : null;
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
+                final code = codeController.text.trim();
+                final exists = await AccountsDatabase.instance.codeExists(
+                  code,
+                  account?.id,
+                );
+                if (exists) {
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      const SnackBar(content: Text('رقم الحساب مستخدم مسبقًا')),
+                    );
+                  }
+                  return;
+                }
+                final balance = double.tryParse(
+                  balanceController.text.trim().isEmpty
+                      ? '0'
+                      : balanceController.text.trim(),
+                ) ?? 0;
+
+                try {
+                  await AccountsDatabase.instance.save(AccountRecord(
+                    id: account?.id,
+                    code: code,
+                    name: nameController.text.trim(),
+                    type: selectedType,
+                    parentId: selectedParent,
+                    openingBalance: balance,
+                    isActive: account?.isActive ?? true,
+                  ));
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext, true);
+                  }
+                } catch (e) {
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(content: Text('تعذر حفظ الحساب: $e')),
+                    );
+                  }
+                }
+              },
+              child: const Text('حفظ الحساب'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    codeController.dispose();
+    nameController.dispose();
+    balanceController.dispose();
+
+    if (result == true) {
+      await loadAccounts();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم حفظ الحساب بنجاح')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = searchController.text.trim().toLowerCase();
+    final visible = accounts.where((a) {
+      final matchesSearch = query.isEmpty ||
+          a.name.toLowerCase().contains(query) ||
+          a.code.toLowerCase().contains(query);
+      final matchesFilter = filter == 'all' || a.type == filter;
+      return matchesSearch && matchesFilter;
+    }).toList();
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('إدارة الحسابات'),
+          actions: [
+            IconButton(
+              tooltip: 'تحديث',
+              onPressed: loadAccounts,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => openEditor(),
+          icon: const Icon(Icons.add),
+          label: const Text('إضافة حساب'),
+        ),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                    child: TextField(
+                      controller: searchController,
+                      decoration: InputDecoration(
+                        hintText: 'ابحث برقم الحساب أو اسمه',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: IconButton(
+                          onPressed: searchController.clear,
+                          icon: const Icon(Icons.clear),
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    height: 52,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      children: [
+                        _filterChip('الكل', 'all'),
+                        ...types.entries.map(
+                          (e) => _filterChip(e.value, e.key),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          'عدد الحسابات: ${accounts.length}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const Spacer(),
+                        Text(
+                          'المعروض: ${visible.length}',
+                          style: TextStyle(color: Colors.blueGrey.shade700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: visible.isEmpty
+                        ? const Center(
+                            child: Text('لا توجد حسابات مطابقة للبحث'),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
+                            itemCount: visible.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 7),
+                            itemBuilder: (context, index) {
+                              final a = visible[index];
+                              final parent = accounts.where(
+                                (item) => item.id == a.parentId,
+                              );
+                              final parentName = parent.isEmpty
+                                  ? 'حساب رئيسي'
+                                  : parent.first.name;
+
+                              return Card(
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  side: const BorderSide(
+                                    color: Color(0xFFE2E8F0),
+                                  ),
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor: const Color(0xFFEAF2FC),
+                                    child: Text(
+                                      a.code,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  title: Text(
+                                    a.name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    '${types[a.type] ?? a.type} • $parentName\nالرصيد الافتتاحي: ${a.openingBalance.toStringAsFixed(2)}',
+                                  ),
+                                  isThreeLine: true,
+                                  trailing: IconButton(
+                                    tooltip: 'تعديل الحساب',
+                                    onPressed: () => openEditor(a),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      color: Color(0xFF1976D2),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _filterChip(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: filter == value,
+        onSelected: (_) => setState(() => filter = value),
+      ),
+    );
+  }
+}
