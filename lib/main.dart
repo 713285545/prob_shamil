@@ -41,15 +41,18 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int selectedTab = 0;
 
-  final List<_QuickAction> actions = List.generate(
-    9,
-    (index) => _QuickAction(
-      title: 'إجراء سريع ${index + 1}',
-      icon: Icons.dashboard_outlined,
-    ),
-  );
+  final List<_QuickAction> actions = const [
+    _QuickAction(title: '', icon: Icons.receipt_long_outlined),
+    _QuickAction(title: '', icon: Icons.swap_horiz),
+    _QuickAction(title: '', icon: Icons.manage_search),
+    _QuickAction(title: '', icon: Icons.menu_book_outlined),
+    _QuickAction(title: '', icon: Icons.calendar_today_outlined),
+    _QuickAction(title: '', icon: Icons.account_balance_wallet_outlined),
+    _QuickAction(title: '', icon: Icons.add_shopping_cart),
+    _QuickAction(title: '', icon: Icons.currency_exchange),
+    _QuickAction(title: '', icon: Icons.search),
+  ];
 
   final List<_MainAccount> accounts = const [
     _MainAccount('الحسابات الشخصية', Icons.person_outline, '0.00', true),
@@ -85,7 +88,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             children: [
               _buildHeader(),
-              _buildNavigation(),
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
@@ -175,68 +177,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             icon: const Icon(Icons.settings_outlined),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildNavigation() {
-    const items = [
-      ('الرئيسية', Icons.home_outlined),
-      ('الكاشير', Icons.point_of_sale_outlined),
-      ('الحركة اليومية', Icons.calendar_month_outlined),
-      ('العروض والطلبيات', Icons.assignment_outlined),
-      ('حركة المخزن', Icons.inventory_2_outlined),
-      ('الجرد', Icons.fact_check_outlined),
-    ];
-
-    return Container(
-      height: 52,
-      color: Colors.white,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 4),
-        itemBuilder: (context, index) {
-          final active = selectedTab == index;
-          return InkWell(
-            onTap: () {
-              setState(() => selectedTab = index);
-              if (index != 0) {
-                showMessage('قسم ${items[index].$1} قيد التجهيز');
-              }
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: active ? primaryBlue : Colors.transparent,
-                    width: 3,
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    items[index].$2,
-                    size: 18,
-                    color: active ? primaryBlue : Colors.blueGrey,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    items[index].$1,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: active ? FontWeight.bold : FontWeight.w500,
-                      color: active ? primaryBlue : Colors.blueGrey,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
       ),
     );
   }
@@ -572,4 +512,6 @@ class _SummaryCell extends StatelessWidget {
     );
   }
 }
+
+
 
