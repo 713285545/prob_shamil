@@ -1,6 +1,4 @@
-﻿import java.util.Properties
-
-plugins {
+﻿plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -8,13 +6,11 @@ plugins {
 val envKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 val envKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
 val envKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
-val envKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
 
 val hasReleaseSigning = listOf(
     envKeystorePath,
     envKeystorePassword,
-    envKeyAlias,
-    envKeyPassword
+    envKeyAlias
 ).all { !it.isNullOrBlank() }
 
 android {
@@ -41,7 +37,7 @@ android {
                 storeFile = file(envKeystorePath!!)
                 storePassword = envKeystorePassword
                 keyAlias = envKeyAlias
-                keyPassword = envKeyPassword
+                keyPassword = envKeystorePassword
             }
         }
     }
