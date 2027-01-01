@@ -339,26 +339,49 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                           setDialogState(() => selectedMessagePolicy = value);
                         }
                       },
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                      child: Row(
                         children: [
-                          RadioListTile<String>(
-                            contentPadding: EdgeInsets.zero,
-                            dense: true,
-                            title: const Text('تلقائي'),
-                            value: 'automatic',
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => setDialogState(() => selectedMessagePolicy = 'automatic'),
+                              child: Row(
+                                children: [
+                                  Radio<String>(
+                                    value: 'automatic',
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  const Flexible(child: Text('تلقائي', style: TextStyle(fontSize: 12))),
+                                ],
+                              ),
+                            ),
                           ),
-                          RadioListTile<String>(
-                            contentPadding: EdgeInsets.zero,
-                            dense: true,
-                            title: const Text('بعد التأكد'),
-                            value: 'confirm',
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => setDialogState(() => selectedMessagePolicy = 'confirm'),
+                              child: Row(
+                                children: [
+                                  Radio<String>(
+                                    value: 'confirm',
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  const Flexible(child: Text('بعد التأكد', style: TextStyle(fontSize: 12))),
+                                ],
+                              ),
+                            ),
                           ),
-                          RadioListTile<String>(
-                            contentPadding: EdgeInsets.zero,
-                            dense: true,
-                            title: const Text('لا ترسل'),
-                            value: 'never',
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => setDialogState(() => selectedMessagePolicy = 'never'),
+                              child: Row(
+                                children: [
+                                  Radio<String>(
+                                    value: 'never',
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  const Flexible(child: Text('لا ترسل', style: TextStyle(fontSize: 12))),
+                                ],
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -599,5 +622,6 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     );
   }
 }
+
 
 
