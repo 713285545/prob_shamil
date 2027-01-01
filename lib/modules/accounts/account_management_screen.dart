@@ -1,4 +1,4 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 
@@ -186,9 +186,8 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر تحميل الحسابات: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('تعذر تحميل الحسابات: $e')));
     }
   }
 
@@ -220,229 +219,352 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     String selectedType = account?.type ?? 'asset';
     int? selectedParent = account?.parentId;
     String selectedMessagePolicy = account?.messagePolicy ?? 'confirm';
+    bool isSaving = false;
+
     final excluded = account?.id == null
         ? <int>[]
         : [account!.id!, ...descendantsOf(account.id!)];
 
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(account == null ? 'إضافة حساب جديد' : 'تعديل الحساب'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      controller: codeController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'رقم الحساب',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) =>
-                          v == null || v.trim().isEmpty
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (routeContext) => StatefulBuilder(
+          builder: (pageContext, setPageState) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              appBar: AppBar(
+                title: Text(
+                  account == null ? 'إضافة حساب جديد' : 'تعديل الحساب',
+                ),
+              ),
+              body: SafeArea(
+                child: Form(
+                  key: formKey,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          account == null
+                              ? 'بيانات الحساب الجديد'
+                              : 'بيانات الحساب',
+                          style: Theme.of(pageContext).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 18),
+                        TextFormField(
+                          controller: codeController,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'رقم الحساب',
+                            prefixIcon: Icon(Icons.numbers),
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
                               ? 'أدخل رقم الحساب'
                               : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'اسم الحساب',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) =>
-                          v == null || v.trim().isEmpty
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: nameController,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'اسم الحساب',
+                            prefixIcon: Icon(Icons.account_balance),
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
                               ? 'أدخل اسم الحساب'
                               : null,
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedType,
-                      decoration: const InputDecoration(
-                        labelText: 'نوع الحساب',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: types.entries.map((entry) {
-                        return DropdownMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() => selectedType = value);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<int?>(
-                      initialValue: selectedParent,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'الحساب الأب (اختياري)',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('حساب رئيسي - بدون أب'),
                         ),
-                        ...accounts.where((a) =>
-                          a.isActive &&
-                          a.id != null &&
-                          !excluded.contains(a.id)
-                        ).map((a) => DropdownMenuItem<int?>(
-                          value: a.id,
-                          child: Text('${a.code} - ${a.name}'),
-                        )),
+                        const SizedBox(height: 14),
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedType,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'نوع الحساب',
+                            prefixIcon: Icon(Icons.category_outlined),
+                            border: OutlineInputBorder(),
+                          ),
+                          items: types.entries.map((entry) {
+                            return DropdownMenuItem<String>(
+                              value: entry.key,
+                              child: Text(entry.value),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setPageState(() => selectedType = value);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        DropdownButtonFormField<int?>(
+                          initialValue: selectedParent,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'الحساب الأب (اختياري)',
+                            prefixIcon: Icon(Icons.account_tree_outlined),
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('حساب رئيسي - بدون أب'),
+                            ),
+                            ...accounts
+                                .where(
+                                  (a) =>
+                                      a.isActive &&
+                                      a.id != null &&
+                                      !excluded.contains(a.id),
+                                )
+                                .map(
+                                  (a) => DropdownMenuItem<int?>(
+                                    value: a.id,
+                                    child: Text('${a.code} - ${a.name}'),
+                                  ),
+                                ),
+                          ],
+                          onChanged: (value) {
+                            setPageState(() => selectedParent = value);
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: balanceController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'الرصيد الافتتاحي',
+                            prefixIcon: Icon(
+                              Icons.account_balance_wallet_outlined,
+                            ),
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return null;
+                            }
+                            return double.tryParse(value.trim()) == null
+                                ? 'أدخل مبلغًا صحيحًا'
+                                : null;
+                          },
+                        ),
+                        const SizedBox(height: 24),
+                        const Text(
+                          'إعداد إرسال الرسائل والإشعارات',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        RadioGroup<String>(
+                          groupValue: selectedMessagePolicy,
+                          onChanged: (value) {
+                            if (value != null) {
+                              setPageState(() => selectedMessagePolicy = value);
+                            }
+                          },
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () => setPageState(
+                                    () => selectedMessagePolicy = 'automatic',
+                                  ),
+                                  child: const Row(
+                                    children: [
+                                      Radio<String>(
+                                        value: 'automatic',
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      Flexible(
+                                        child: Text(
+                                          'تلقائي',
+                                          style: TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () => setPageState(
+                                    () => selectedMessagePolicy = 'confirm',
+                                  ),
+                                  child: const Row(
+                                    children: [
+                                      Radio<String>(
+                                        value: 'confirm',
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      Flexible(
+                                        child: Text(
+                                          'بعد التأكد',
+                                          style: TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () => setPageState(
+                                    () => selectedMessagePolicy = 'never',
+                                  ),
+                                  child: const Row(
+                                    children: [
+                                      Radio<String>(
+                                        value: 'never',
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      Flexible(
+                                        child: Text(
+                                          'لا ترسل',
+                                          style: TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
                       ],
-                      onChanged: (value) {
-                        setDialogState(() => selectedParent = value);
-                      },
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: balanceController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                        signed: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'الرصيد الافتتاحي',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return null;
-                        return double.tryParse(v.trim()) == null
-                            ? 'أدخل مبلغًا صحيحًا'
-                            : null;
-                      },
-                    ),
-                    const SizedBox(height: 18),
-                    const Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        'إعداد إرسال الرسائل والإشعارات',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    RadioGroup<String>(
-                      groupValue: selectedMessagePolicy,
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() => selectedMessagePolicy = value);
-                        }
-                      },
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: InkWell(
-                              onTap: () => setDialogState(() => selectedMessagePolicy = 'automatic'),
-                              child: Row(
-                                children: [
-                                  Radio<String>(
-                                    value: 'automatic',
-                                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ),
+              bottomNavigationBar: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: isSaving
+                              ? null
+                              : () async {
+                                  if (!formKey.currentState!.validate()) {
+                                    return;
+                                  }
+
+                                  setPageState(() => isSaving = true);
+                                  final code = codeController.text.trim();
+
+                                  try {
+                                    final exists = await AccountsDatabase
+                                        .instance
+                                        .codeExists(code, account?.id);
+
+                                    if (!pageContext.mounted) return;
+
+                                    if (exists) {
+                                      ScaffoldMessenger.of(pageContext)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'رقم الحساب مستخدم مسبقًا',
+                                              ),
+                                            ),
+                                          );
+                                      setPageState(() => isSaving = false);
+                                      return;
+                                    }
+
+                                    final balance =
+                                        double.tryParse(
+                                          balanceController.text.trim().isEmpty
+                                              ? '0'
+                                              : balanceController.text.trim(),
+                                        ) ??
+                                        0;
+
+                                    await AccountsDatabase.instance.save(
+                                      AccountRecord(
+                                        id: account?.id,
+                                        code: code,
+                                        name: nameController.text.trim(),
+                                        type: selectedType,
+                                        parentId: selectedParent,
+                                        openingBalance: balance,
+                                        isActive: account?.isActive ?? true,
+                                        messagePolicy: selectedMessagePolicy,
+                                      ),
+                                    );
+
+                                    if (pageContext.mounted) {
+                                      Navigator.pop(pageContext, true);
+                                    }
+                                  } catch (e) {
+                                    if (pageContext.mounted) {
+                                      setPageState(() => isSaving = false);
+                                      ScaffoldMessenger.of(
+                                        pageContext,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text('تعذر حفظ الحساب: $e'),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                          icon: isSaving
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
                                   ),
-                                  const Flexible(child: Text('تلقائي', style: TextStyle(fontSize: 12))),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: InkWell(
-                              onTap: () => setDialogState(() => selectedMessagePolicy = 'confirm'),
-                              child: Row(
-                                children: [
-                                  Radio<String>(
-                                    value: 'confirm',
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  const Flexible(child: Text('بعد التأكد', style: TextStyle(fontSize: 12))),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: InkWell(
-                              onTap: () => setDialogState(() => selectedMessagePolicy = 'never'),
-                              child: Row(
-                                children: [
-                                  Radio<String>(
-                                    value: 'never',
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  const Flexible(child: Text('لا ترسل', style: TextStyle(fontSize: 12))),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                                )
+                              : const Icon(Icons.save_outlined),
+                          label: const Text('حفظ'),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: isSaving
+                              ? null
+                              : () {
+                                  ScaffoldMessenger.of(pageContext)
+                                      .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'فيديو شرح الشاشة غير متوفر حاليًا',
+                                          ),
+                                        ),
+                                      );
+                                },
+                          icon: const Icon(Icons.ondemand_video),
+                          label: const Text('شرح'),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: TextButton.icon(
+                          onPressed: isSaving
+                              ? null
+                              : () => Navigator.pop(pageContext, false),
+                          icon: const Icon(Icons.close),
+                          label: const Text('إلغاء'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final code = codeController.text.trim();
-                final exists = await AccountsDatabase.instance.codeExists(
-                  code,
-                  account?.id,
-                );
-                if (exists) {
-                  if (dialogContext.mounted) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      const SnackBar(content: Text('رقم الحساب مستخدم مسبقًا')),
-                    );
-                  }
-                  return;
-                }
-                final balance = double.tryParse(
-                  balanceController.text.trim().isEmpty
-                      ? '0'
-                      : balanceController.text.trim(),
-                ) ?? 0;
-
-                try {
-                  await AccountsDatabase.instance.save(AccountRecord(
-                    id: account?.id,
-                    code: code,
-                    name: nameController.text.trim(),
-                    type: selectedType,
-                    parentId: selectedParent,
-                    openingBalance: balance,
-                    isActive: account?.isActive ?? true,
-                    messagePolicy: selectedMessagePolicy,
-                  ));
-                  if (dialogContext.mounted) {
-                    Navigator.pop(dialogContext, true);
-                  }
-                } catch (e) {
-                  if (dialogContext.mounted) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      SnackBar(content: Text('تعذر حفظ الحساب: $e')),
-                    );
-                  }
-                }
-              },
-              child: const Text('حفظ الحساب'),
-            ),
-          ],
         ),
       ),
     );
@@ -454,9 +576,8 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     if (result == true) {
       await loadAccounts();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم حفظ الحساب بنجاح')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('تم حفظ الحساب بنجاح')));
       }
     }
   }
@@ -465,7 +586,8 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
   Widget build(BuildContext context) {
     final query = searchController.text.trim().toLowerCase();
     final visible = accounts.where((a) {
-      final matchesSearch = query.isEmpty ||
+      final matchesSearch =
+          query.isEmpty ||
           a.name.toLowerCase().contains(query) ||
           a.code.toLowerCase().contains(query);
       final matchesFilter = filter == 'all' || a.type == filter;
@@ -622,6 +744,3 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     );
   }
 }
-
-
-
