@@ -234,7 +234,6 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     'expense': 'مصروفات',
   };
 
-
   @override
   void initState() {
     super.initState();
@@ -290,7 +289,6 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
 
   Future<void> openEditor([AccountRecord? account]) async {
     final formKey = GlobalKey<FormState>();
-
     final codeController = TextEditingController(text: account?.code ?? '');
     final nameController = TextEditingController(text: account?.name ?? '');
     final phoneController = TextEditingController(text: account?.phone ?? '');
@@ -303,10 +301,8 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     String selectedCategory = account?.accountCategory ?? 'financial';
     String selectedMessagePolicy = account?.messagePolicy ?? 'confirm';
     String selectedMessageChannel = account?.messageChannel ?? 'whatsapp';
-
     int? selectedParent = account?.parentId;
     int? selectedCashbox = account?.defaultCashboxId;
-
     bool debtStatementEnabled = account?.debtStatementEnabled ?? false;
     bool openingBalanceEnabled = account?.openingBalanceEnabled ?? false;
     bool isSaving = false;
@@ -315,135 +311,185 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
         ? <int>[]
         : [account!.id!, ...descendantsOf(account.id!)];
 
-    final rootCashbox = accounts.where((a) => a.code == '4000');
-
-    final cashboxRootId = rootCashbox.isEmpty ? null : rootCashbox.first.id;
-
-    final cashboxes = accounts.where((a) {
-      return a.isActive &&
-          a.id != null &&
-          a.parentId == cashboxRootId &&
-          a.code != '4000';
-    }).toList();
+    final roots = accounts.where((a) => a.code == '4000');
+    final cashboxRootId = roots.isEmpty ? null : roots.first.id;
+    final cashboxes = accounts
+        .where(
+          (a) =>
+              a.isActive &&
+              a.id != null &&
+              a.parentId == cashboxRootId &&
+              a.code != '4000',
+        )
+        .toList();
 
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
-        final screenHeight = MediaQuery.of(dialogContext).size.height;
+        final size = MediaQuery.of(dialogContext).size;
+        final primary = const Color(0xFF1769AA);
+        final compact = size.width < 390;
+        final gap = compact ? 5.0 : 7.0;
+
+        InputDecoration decoration(String label, IconData icon) {
+          return InputDecoration(
+            labelText: label,
+            prefixIcon: Icon(icon, size: 18),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 34,
+              minHeight: 36,
+            ),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: 9,
+            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          );
+        }
+
+        Widget section(String title, IconData icon) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 3, bottom: 5),
+            child: Row(
+              children: [
+                Icon(icon, color: primary, size: 17),
+                const SizedBox(width: 6),
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: primary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Expanded(child: Divider(height: 1)),
+              ],
+            ),
+          );
+        }
+
+        Widget pair(Widget first, Widget second) {
+          return Row(
+            children: [
+              Expanded(child: first),
+              SizedBox(width: gap),
+              Expanded(child: second),
+            ],
+          );
+        }
+
+        Widget compactField({
+          required TextEditingController controller,
+          required String label,
+          required IconData icon,
+          TextInputType? keyboardType,
+          String? Function(String?)? validator,
+        }) {
+          return TextFormField(
+            controller: controller,
+            keyboardType: keyboardType,
+            validator: validator,
+            style: const TextStyle(fontSize: 12),
+            decoration: decoration(label, icon),
+          );
+        }
+
+        Widget compactDropdown<T>({
+          required String label,
+          required IconData icon,
+          required T? value,
+          required List<DropdownMenuItem<T>> items,
+          required ValueChanged<T?> onChanged,
+        }) {
+          return DropdownButtonFormField<T>(
+            initialValue: value,
+            isExpanded: true,
+            style: const TextStyle(fontSize: 12, color: Colors.black87),
+            decoration: decoration(label, icon),
+            items: items,
+            onChanged: onChanged,
+          );
+        }
+
+        Widget choices({
+          required String title,
+          required String selected,
+          required List<String> values,
+          required List<String> labels,
+          required ValueChanged<String> onChanged,
+        }) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              RadioGroup<String>(
+                groupValue: selected,
+                onChanged: (v) {
+                  if (v != null) onChanged(v);
+                },
+                child: Wrap(
+                  spacing: 3,
+                  runSpacing: 0,
+                  children: List.generate(values.length, (i) {
+                    return InkWell(
+                      onTap: () => onChanged(values[i]),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Radio<String>(
+                            value: values[i],
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          Text(labels[i], style: const TextStyle(fontSize: 11)),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ],
+          );
+        }
 
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Dialog(
             insetPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 20,
+              horizontal: 10,
+              vertical: 12,
             ),
             backgroundColor: Colors.white,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(15),
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: 560,
-                maxHeight: screenHeight * 0.90,
+                maxWidth: 620,
+                maxHeight: size.height * 0.94,
               ),
               child: StatefulBuilder(
                 builder: (context, setDialogState) {
-                  final primaryColor = const Color(0xFF1769AA);
-
-                  Widget sectionTitle(String title, IconData icon) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10, top: 8),
-                      child: Row(
-                        children: [
-                          Icon(icon, color: primaryColor, size: 20),
-                          const SizedBox(width: 8),
-                          Text(
-                            title,
-                            style: TextStyle(
-                              color: primaryColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-
-                  Widget choiceRow({
-                    required String title,
-                    required String value,
-                    required String selected,
-                    required List<String> values,
-                    required List<String> labels,
-                    required ValueChanged<String> onChanged,
-                  }) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 5),
-                        RadioGroup<String>(
-                          groupValue: selected,
-                          onChanged: (newValue) {
-                            if (newValue != null) onChanged(newValue);
-                          },
-                          child: Wrap(
-                            spacing: 5,
-                            runSpacing: 2,
-                            children: List.generate(values.length, (index) {
-                              final itemValue = values[index];
-
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () => onChanged(itemValue),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 3,
-                                    vertical: 4,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Radio<String>(
-                                        value: itemValue,
-                                        visualDensity: VisualDensity.compact,
-                                      ),
-                                      Text(
-                                        labels[index],
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }),
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-
                   return SizedBox(
-                    width: double.infinity,
-                    height: screenHeight * 0.86,
+                    width: size.width - 40,
+                    height: size.height * 0.90,
                     child: Column(
                       children: [
                         Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 15,
-                          ),
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 13),
                           decoration: const BoxDecoration(
                             color: Color(0xFF1769AA),
                             borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(18),
+                              top: Radius.circular(15),
                             ),
                           ),
                           child: Row(
@@ -451,8 +497,9 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                               const Icon(
                                 Icons.account_balance_wallet_outlined,
                                 color: Colors.white,
+                                size: 21,
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   account == null
@@ -461,50 +508,42 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 17,
+                                    fontSize: 15,
                                   ),
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'إغلاق',
                                 onPressed: isSaving
                                     ? null
                                     : () => Navigator.pop(context, false),
                                 icon: const Icon(
                                   Icons.close,
                                   color: Colors.white,
+                                  size: 20,
                                 ),
                               ),
                             ],
                           ),
                         ),
                         Expanded(
-                          child: Form(
-                            key: formKey,
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                12,
-                                16,
-                                18,
-                              ),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: compact ? 9 : 13,
+                              vertical: 6,
+                            ),
+                            child: Form(
+                              key: formKey,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  sectionTitle(
+                                  section(
                                     'البيانات الأساسية',
                                     Icons.person_outline,
                                   ),
-                                  DropdownButtonFormField<int?>(
-                                    initialValue: selectedParent,
-                                    isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'الحساب الرئيسي',
-                                      prefixIcon: Icon(
-                                        Icons.account_tree_outlined,
-                                      ),
-                                      border: OutlineInputBorder(),
-                                    ),
+                                  compactDropdown<int?>(
+                                    label: 'الحساب الرئيسي',
+                                    icon: Icons.account_tree_outlined,
+                                    value: selectedParent,
                                     items: [
                                       const DropdownMenuItem<int?>(
                                         value: null,
@@ -527,102 +566,70 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                             ),
                                           ),
                                     ],
-                                    onChanged: (value) {
-                                      setDialogState(
-                                        () => selectedParent = value,
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextFormField(
-                                    controller: codeController,
-                                    keyboardType: TextInputType.number,
-                                    textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(
-                                      labelText: 'رقم الحساب',
-                                      prefixIcon: Icon(Icons.numbers),
-                                      border: OutlineInputBorder(),
-                                    ),
-                                    validator: (value) {
-                                      if (value == null ||
-                                          value.trim().isEmpty) {
-                                        return 'أدخل رقم الحساب';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextFormField(
-                                    controller: nameController,
-                                    textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(
-                                      labelText: 'اسم الحساب',
-                                      prefixIcon: Icon(Icons.account_balance),
-                                      border: OutlineInputBorder(),
-                                    ),
-                                    validator: (value) {
-                                      if (value == null ||
-                                          value.trim().isEmpty) {
-                                        return 'أدخل اسم الحساب';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextFormField(
-                                    controller: phoneController,
-                                    keyboardType: TextInputType.phone,
-                                    textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(
-                                      labelText: 'رقم الهاتف',
-                                      prefixIcon: Icon(Icons.phone_outlined),
-                                      hintText: '05xxxxxxxx',
-                                      border: OutlineInputBorder(),
+                                    onChanged: (v) => setDialogState(
+                                      () => selectedParent = v,
                                     ),
                                   ),
-                                  const SizedBox(height: 10),
-                                  CheckboxListTile(
-                                    value: debtStatementEnabled,
-                                    contentPadding: EdgeInsets.zero,
-                                    controlAffinity:
-                                        ListTileControlAffinity.leading,
-                                    title: const Text(
-                                      'إضافة كشف مديونية الحساب',
-                                      style: TextStyle(fontSize: 14),
+                                  SizedBox(height: gap),
+                                  pair(
+                                    compactField(
+                                      controller: codeController,
+                                      label: 'رقم الحساب',
+                                      icon: Icons.numbers,
+                                      keyboardType: TextInputType.number,
+                                      validator: (v) =>
+                                          v == null || v.trim().isEmpty
+                                          ? 'أدخل رقم الحساب'
+                                          : null,
                                     ),
-                                    onChanged: (value) {
-                                      setDialogState(
-                                        () => debtStatementEnabled =
-                                            value ?? false,
-                                      );
-                                    },
+                                    compactField(
+                                      controller: nameController,
+                                      label: 'اسم الحساب',
+                                      icon: Icons.account_balance,
+                                      validator: (v) =>
+                                          v == null || v.trim().isEmpty
+                                          ? 'أدخل اسم الحساب'
+                                          : null,
+                                    ),
                                   ),
-                                  TextFormField(
+                                  SizedBox(height: gap),
+                                  pair(
+                                    compactField(
+                                      controller: phoneController,
+                                      label: 'رقم الهاتف',
+                                      icon: Icons.phone_outlined,
+                                      keyboardType: TextInputType.phone,
+                                    ),
+                                    CheckboxListTile(
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      controlAffinity:
+                                          ListTileControlAffinity.leading,
+                                      visualDensity: VisualDensity.compact,
+                                      value: debtStatementEnabled,
+                                      title: const Text(
+                                        'إضافة كشف مديونية الحساب',
+                                        style: TextStyle(fontSize: 11),
+                                      ),
+                                      onChanged: (v) => setDialogState(
+                                        () => debtStatementEnabled = v ?? false,
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(height: gap),
+                                  compactField(
                                     controller: notesController,
-                                    minLines: 2,
-                                    maxLines: 4,
-                                    decoration: const InputDecoration(
-                                      labelText: 'الملاحظات',
-                                      prefixIcon: Icon(Icons.notes_outlined),
-                                      alignLabelWithHint: true,
-                                      border: OutlineInputBorder(),
-                                    ),
+                                    label: 'الملاحظات',
+                                    icon: Icons.notes_outlined,
                                   ),
-                                  const SizedBox(height: 16),
-                                  sectionTitle(
+                                  section(
                                     'إعدادات الحساب',
                                     Icons.settings_outlined,
                                   ),
-                                  DropdownButtonFormField<int?>(
-                                    initialValue: selectedCashbox,
-                                    isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'الصندوق النقدي الافتراضي',
-                                      prefixIcon: Icon(
-                                        Icons.account_balance_wallet_outlined,
-                                      ),
-                                      border: OutlineInputBorder(),
-                                    ),
+                                  compactDropdown<int?>(
+                                    label: 'الصندوق النقدي الافتراضي',
+                                    icon: Icons.account_balance_wallet_outlined,
+                                    value: selectedCashbox,
                                     items: [
                                       const DropdownMenuItem<int?>(
                                         value: null,
@@ -638,39 +645,32 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                         ),
                                       ),
                                     ],
-                                    onChanged: (value) {
-                                      setDialogState(
-                                        () => selectedCashbox = value,
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 14),
-                                  DropdownButtonFormField<String>(
-                                    initialValue: selectedType,
-                                    isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'التصنيف المحاسبي',
-                                      prefixIcon: Icon(Icons.category_outlined),
-                                      border: OutlineInputBorder(),
+                                    onChanged: (v) => setDialogState(
+                                      () => selectedCashbox = v,
                                     ),
-                                    items: types.entries.map((entry) {
-                                      return DropdownMenuItem<String>(
-                                        value: entry.key,
-                                        child: Text(entry.value),
-                                      );
-                                    }).toList(),
-                                    onChanged: (value) {
-                                      if (value != null) {
-                                        setDialogState(
-                                          () => selectedType = value,
-                                        );
+                                  ),
+                                  SizedBox(height: gap),
+                                  compactDropdown<String>(
+                                    label: 'التصنيف المحاسبي',
+                                    icon: Icons.category_outlined,
+                                    value: selectedType,
+                                    items: types.entries
+                                        .map(
+                                          (e) => DropdownMenuItem<String>(
+                                            value: e.key,
+                                            child: Text(e.value),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (v) {
+                                      if (v != null) {
+                                        setDialogState(() => selectedType = v);
                                       }
                                     },
                                   ),
-                                  const SizedBox(height: 14),
-                                  choiceRow(
+                                  SizedBox(height: gap),
+                                  choices(
                                     title: 'نوع الحساب',
-                                    value: selectedCategory,
                                     selected: selectedCategory,
                                     values: const [
                                       'financial',
@@ -678,33 +678,25 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                       'combined',
                                     ],
                                     labels: const ['مالي', 'أوزان', 'الجمع'],
-                                    onChanged: (value) {
-                                      setDialogState(
-                                        () => selectedCategory = value,
-                                      );
-                                    },
+                                    onChanged: (v) => setDialogState(
+                                      () => selectedCategory = v,
+                                    ),
                                   ),
-                                  const Divider(height: 24),
-                                  sectionTitle(
+                                  section(
                                     'إعداد إرسال الرسائل والإشعارات',
                                     Icons.notifications_active_outlined,
                                   ),
-                                  choiceRow(
+                                  choices(
                                     title: 'وسيلة الإرسال',
-                                    value: selectedMessageChannel,
                                     selected: selectedMessageChannel,
                                     values: const ['sms', 'whatsapp'],
                                     labels: const ['SMS', 'واتساب'],
-                                    onChanged: (value) {
-                                      setDialogState(
-                                        () => selectedMessageChannel = value,
-                                      );
-                                    },
+                                    onChanged: (v) => setDialogState(
+                                      () => selectedMessageChannel = v,
+                                    ),
                                   ),
-                                  const SizedBox(height: 10),
-                                  choiceRow(
+                                  choices(
                                     title: 'سياسة إرسال الرسائل',
-                                    value: selectedMessagePolicy,
                                     selected: selectedMessagePolicy,
                                     values: const [
                                       'automatic',
@@ -716,72 +708,67 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                       'بعد التأكد',
                                       'لا ترسل',
                                     ],
-                                    onChanged: (value) {
-                                      setDialogState(
-                                        () => selectedMessagePolicy = value,
-                                      );
-                                    },
+                                    onChanged: (v) => setDialogState(
+                                      () => selectedMessagePolicy = v,
+                                    ),
                                   ),
-                                  const Divider(height: 24),
-                                  sectionTitle(
+                                  section(
                                     'الرصيد السابق',
                                     Icons.account_balance_outlined,
                                   ),
-                                  CheckboxListTile(
-                                    value: openingBalanceEnabled,
-                                    contentPadding: EdgeInsets.zero,
-                                    controlAffinity:
-                                        ListTileControlAffinity.leading,
-                                    title: const Text(
-                                      'إضافة رصيد افتتاحي أو رصيد سابق',
-                                      style: TextStyle(fontSize: 14),
+                                  pair(
+                                    CheckboxListTile(
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      controlAffinity:
+                                          ListTileControlAffinity.leading,
+                                      value: openingBalanceEnabled,
+                                      title: const Text(
+                                        'إضافة رصيد افتتاحي أو سابق',
+                                        style: TextStyle(fontSize: 11),
+                                      ),
+                                      onChanged: (v) {
+                                        setDialogState(() {
+                                          openingBalanceEnabled = v ?? false;
+                                          if (!openingBalanceEnabled) {
+                                            balanceController.text = '0';
+                                          }
+                                        });
+                                      },
                                     ),
-                                    onChanged: (value) {
-                                      setDialogState(() {
-                                        openingBalanceEnabled = value ?? false;
-                                        if (!openingBalanceEnabled) {
-                                          balanceController.text = '0';
-                                        }
-                                      });
-                                    },
-                                  ),
-                                  if (openingBalanceEnabled) ...[
-                                    const SizedBox(height: 6),
                                     TextFormField(
                                       controller: balanceController,
+                                      enabled: openingBalanceEnabled,
                                       keyboardType:
                                           const TextInputType.numberWithOptions(
                                             decimal: true,
                                             signed: true,
                                           ),
-                                      decoration: const InputDecoration(
-                                        labelText: 'قيمة الرصيد الافتتاحي',
-                                        prefixIcon: Icon(
-                                          Icons.payments_outlined,
-                                        ),
-                                        border: OutlineInputBorder(),
+                                      style: const TextStyle(fontSize: 12),
+                                      decoration: decoration(
+                                        'قيمة الرصيد الافتتاحي',
+                                        Icons.payments_outlined,
                                       ),
-                                      validator: (value) {
-                                        if (!openingBalanceEnabled) {
-                                          return null;
-                                        }
-                                        if (value == null ||
-                                            value.trim().isEmpty ||
-                                            double.tryParse(value.trim()) ==
-                                                null) {
+                                      validator: (v) {
+                                        if (!openingBalanceEnabled) return null;
+                                        if (v == null ||
+                                            v.trim().isEmpty ||
+                                            double.tryParse(v.trim()) == null) {
                                           return 'أدخل رصيدًا صحيحًا';
                                         }
                                         return null;
                                       },
                                     ),
-                                  ],
+                                  ),
+                                  const Spacer(),
                                 ],
                               ),
                             ),
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+                          padding: const EdgeInsets.fromLTRB(9, 6, 9, 8),
                           decoration: const BoxDecoration(
                             border: Border(
                               top: BorderSide(color: Color(0xFFE5EAF0)),
@@ -792,7 +779,11 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                               Expanded(
                                 child: FilledButton.icon(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF1769AA),
+                                    backgroundColor: primary,
+                                    minimumSize: const Size(0, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                    ),
                                   ),
                                   onPressed: isSaving
                                       ? null
@@ -801,22 +792,17 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                               .validate()) {
                                             return;
                                           }
-
                                           setDialogState(() => isSaving = true);
-
                                           try {
                                             final code = codeController.text
                                                 .trim();
-
                                             final exists =
                                                 await AccountsDatabase.instance
                                                     .codeExists(
                                                       code,
                                                       account?.id,
                                                     );
-
                                             if (!context.mounted) return;
-
                                             if (exists) {
                                               ScaffoldMessenger.of(
                                                 context,
@@ -832,7 +818,6 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                               );
                                               return;
                                             }
-
                                             final balance =
                                                 openingBalanceEnabled
                                                 ? double.parse(
@@ -840,7 +825,6 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                                         .trim(),
                                                   )
                                                 : 0.0;
-
                                             await AccountsDatabase.instance
                                                 .save(
                                                   AccountRecord(
@@ -872,17 +856,14 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                                         openingBalanceEnabled,
                                                   ),
                                                 );
-
                                             if (context.mounted) {
                                               Navigator.pop(context, true);
                                             }
                                           } catch (e) {
                                             if (!context.mounted) return;
-
                                             setDialogState(
                                               () => isSaving = false,
                                             );
-
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
                                                   SnackBar(
@@ -895,20 +876,29 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                         },
                                   icon: isSaving
                                       ? const SizedBox(
-                                          width: 17,
-                                          height: 17,
+                                          width: 15,
+                                          height: 15,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
                                             color: Colors.white,
                                           ),
                                         )
-                                      : const Icon(Icons.save_outlined),
+                                      : const Icon(
+                                          Icons.save_outlined,
+                                          size: 17,
+                                        ),
                                   label: const Text('حفظ'),
                                 ),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 5),
                               Expanded(
                                 child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                    ),
+                                  ),
                                   onPressed: isSaving
                                       ? null
                                       : () {
@@ -921,17 +911,26 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                                                 ),
                                               );
                                         },
-                                  icon: const Icon(Icons.ondemand_video),
+                                  icon: const Icon(
+                                    Icons.ondemand_video,
+                                    size: 17,
+                                  ),
                                   label: const Text('شرح'),
                                 ),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 5),
                               Expanded(
                                 child: TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(0, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                    ),
+                                  ),
                                   onPressed: isSaving
                                       ? null
                                       : () => Navigator.pop(context, false),
-                                  icon: const Icon(Icons.close),
+                                  icon: const Icon(Icons.close, size: 17),
                                   label: const Text('إلغاء'),
                                 ),
                               ),
@@ -957,7 +956,6 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
 
     if (result == true) {
       await loadAccounts();
-
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('تم حفظ الحساب بنجاح')));
