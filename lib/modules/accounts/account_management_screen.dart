@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 
@@ -10,6 +10,7 @@ class AccountRecord {
   final int? parentId;
   final double openingBalance;
   final bool isActive;
+  final String messagePolicy;
 
   const AccountRecord({
     this.id,
@@ -19,6 +20,7 @@ class AccountRecord {
     this.parentId,
     this.openingBalance = 0,
     this.isActive = true,
+    this.messagePolicy = 'confirm',
   });
 
   factory AccountRecord.fromMap(Map<String, Object?> map) {
@@ -30,6 +32,7 @@ class AccountRecord {
       parentId: map['parent_id'] as int?,
       openingBalance: (map['opening_balance'] as num).toDouble(),
       isActive: (map['is_active'] as int) == 1,
+      messagePolicy: (map['message_policy'] as String?) ?? 'confirm',
     );
   }
 
@@ -40,6 +43,7 @@ class AccountRecord {
     'parent_id': parentId,
     'opening_balance': openingBalance,
     'is_active': isActive ? 1 : 0,
+    'message_policy': messagePolicy,
   };
 }
 
@@ -53,7 +57,7 @@ class AccountsDatabase {
     final dbPath = p.join(await getDatabasesPath(), 'prob_shamil.db');
     _database = await openDatabase(
       dbPath,
-      version: 1,
+      version: 2,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -67,6 +71,7 @@ class AccountsDatabase {
             parent_id INTEGER,
             opening_balance REAL NOT NULL DEFAULT 0,
             is_active INTEGER NOT NULL DEFAULT 1,
+            message_policy TEXT NOT NULL DEFAULT 'confirm',
             FOREIGN KEY(parent_id) REFERENCES accounts(id)
           )
         ''');
@@ -90,6 +95,13 @@ class AccountsDatabase {
           });
         }
         await batch.commit(noResult: true);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            "ALTER TABLE accounts ADD COLUMN message_policy TEXT NOT NULL DEFAULT 'confirm'",
+          );
+        }
       },
     );
     return _database!;
@@ -207,6 +219,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
 
     String selectedType = account?.type ?? 'asset';
     int? selectedParent = account?.parentId;
+    String selectedMessagePolicy = account?.messagePolicy ?? 'confirm';
     final excluded = account?.id == null
         ? <int>[]
         : [account!.id!, ...descendantsOf(account.id!)];
@@ -311,6 +324,45 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                             : null;
                       },
                     ),
+                    const SizedBox(height: 18),
+                    const Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        'إعداد إرسال الرسائل والإشعارات',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    RadioGroup<String>(
+                      groupValue: selectedMessagePolicy,
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => selectedMessagePolicy = value);
+                        }
+                      },
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          RadioListTile<String>(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            title: const Text('تلقائي'),
+                            value: 'automatic',
+                          ),
+                          RadioListTile<String>(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            title: const Text('بعد التأكد'),
+                            value: 'confirm',
+                          ),
+                          RadioListTile<String>(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            title: const Text('لا ترسل'),
+                            value: 'never',
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -352,6 +404,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                     parentId: selectedParent,
                     openingBalance: balance,
                     isActive: account?.isActive ?? true,
+                    messagePolicy: selectedMessagePolicy,
                   ));
                   if (dialogContext.mounted) {
                     Navigator.pop(dialogContext, true);
@@ -546,3 +599,5 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
     );
   }
 }
+
+
