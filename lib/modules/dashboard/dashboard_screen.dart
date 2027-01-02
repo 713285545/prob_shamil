@@ -1,4 +1,5 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../core/theme/app_colors.dart';
 import 'widgets/dashboard_cards.dart';
 import 'widgets/dashboard_quick_actions.dart';
@@ -6,6 +7,7 @@ import 'widgets/dashboard_header.dart';
 import 'widgets/dashboard_accounts_header.dart';
 import 'widgets/dashboard_accounts_grid.dart';
 import '../accounts/account_management_screen.dart';
+import '../invoices/invoice_creation_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -15,12 +17,16 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-
   final List<MainAccount> accounts = const [
     MainAccount('الحسابات الشخصية', Icons.person_outline, '0.00', true),
     MainAccount('العملاء', Icons.groups_outlined, '0.00', true),
     MainAccount('الموردون', Icons.local_shipping_outlined, '0.00', false),
-    MainAccount('الصناديق والبنوك', Icons.account_balance_outlined, '0.00', true),
+    MainAccount(
+      'الصناديق والبنوك',
+      Icons.account_balance_outlined,
+      '0.00',
+      true,
+    ),
     MainAccount('المبيعات', Icons.point_of_sale_outlined, '0.00', true),
     MainAccount('المشتريات', Icons.shopping_cart_outlined, '0.00', false),
   ];
@@ -41,6 +47,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     showMessage('تم تحديث عرض الشاشة');
   }
 
+  Future<void> _handleQuickAction(String title) async {
+    if (title != 'فاتورة جديدة') {
+      showMessage('سيتم ربط $title بوظيفته الأصلية');
+      return;
+    }
+
+    final invoiceId = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        builder: (_) => InvoiceCreationScreen(
+          databaseProvider: () => AccountsDatabase.instance.database,
+        ),
+      ),
+    );
+
+    if (!mounted || invoiceId == null) return;
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -49,18 +73,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              DashboardHeader(onRefresh: refreshDashboard, onSettings: () => showMessage('الإعدادات ستُنفذ في مرحلتها')),
+              DashboardHeader(
+                onRefresh: refreshDashboard,
+                onSettings: () => showMessage('الإعدادات ستُنفذ في مرحلتها'),
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      DashboardQuickActions(onAction: (title) => showMessage('سيتم ربط $title بوظيفته الأصلية')),
+                      DashboardQuickActions(onAction: _handleQuickAction),
                       const SizedBox(height: 18),
                       DashboardAccountsHeader(onRefresh: refreshDashboard),
                       const SizedBox(height: 12),
-                      DashboardAccountsGrid(accounts: accounts, onAccountTap: (account) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountManagementScreen()))),
+                      DashboardAccountsGrid(
+                        accounts: accounts,
+                        onAccountTap: (account) => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AccountManagementScreen(),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 12),
                     ],
                   ),
@@ -120,14 +154,3 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 }
-
-
-
-
-
-
-
-
-
-
-

@@ -1,3 +1,5 @@
+import '../invoices/invoice_database.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -88,7 +90,7 @@ class AccountsDatabase {
 
     _database = await openDatabase(
       dbPath,
-      version: 3,
+      version: 6,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -135,6 +137,7 @@ class AccountsDatabase {
         }
 
         await batch.commit(noResult: true);
+        await InvoiceDatabase.createSchema(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -166,6 +169,15 @@ class AccountsDatabase {
           await db.execute(
             'ALTER TABLE accounts ADD COLUMN opening_balance_enabled INTEGER NOT NULL DEFAULT 1',
           );
+        }
+        if (oldVersion < 4) {
+          await InvoiceDatabase.createSchema(db);
+        }
+        if (oldVersion < 5) {
+          await InvoiceDatabase.upgradeToVersion5(db);
+        }
+        if (oldVersion < 6) {
+          await InvoiceDatabase.upgradeToVersion6(db);
         }
       },
     );
